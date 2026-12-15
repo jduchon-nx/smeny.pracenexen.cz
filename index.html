@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Směnový kalendář – Nexen Tire</title>
+
+  <style>
+    :root {
+      --purple: #812990;
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Roboto", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .header {
+      background: white;
+      border-bottom: 3px solid var(--purple);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+    }
+
+    .logo img {
+      height: 40px;
+      max-width: 250px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .lang-switch button {
+      background: white;
+      color: var(--purple);
+      border: 1px solid var(--purple);
+      padding: 6px 10px;
+      margin-left: 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .lang-switch button.active {
+      background: var(--purple);
+      color: white;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 30px auto;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 30px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+    }
+
+    .top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    h1 { margin: 0 0 6px; }
+
+    .subtitle { color: var(--muted); margin: 0; }
+
+    .actions { display: flex; gap: 8px; }
+
+    .btn {
+      background: var(--purple);
+      color: white;
+      padding: 10px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .btn.secondary {
+      background: white;
+      color: var(--purple);
+      border: 1px solid var(--purple);
+    }
+
+    .btn:hover { opacity: 0.9; }
+
+    .viewer {
+      width: 100%;
+      height: 75vh;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .missing { color: var(--muted); padding: 20px 0; }
+
+    /* phones rarely render embedded PDFs – buttons are enough there */
+    @media (max-width: 700px) {
+      .viewer { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo">
+      <img src="logo.png" alt="Nexen Tire">
+    </div>
+    <div class="lang-switch">
+      <button data-lang="cs" onclick="setLang('cs')">CZ</button>
+      <button data-lang="en" onclick="setLang('en')">EN</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <div class="top">
+        <div>
+          <h1 id="title"></h1>
+          <p class="subtitle" id="subtitle"></p>
+        </div>
+        <div class="actions" id="actions">
+          <a class="btn secondary" id="open" href="kalendar.pdf" target="_blank" rel="noopener"></a>
+          <a class="btn" id="download" href="kalendar.pdf" download="smenovy-kalendar.pdf"></a>
+        </div>
+      </div>
+
+      <iframe class="viewer" id="viewer" src="kalendar.pdf" title="Směnový kalendář"></iframe>
+      <p class="missing" id="missing" hidden></p>
+    </div>
+  </div>
+
+  <script>
+    const PDF = "kalendar.pdf";
+    let lang = "cs";
+    let updated = null;   // Date from the server's Last-Modified header
+
+    const t = {
+      cs: {
+        title: "Směnový kalendář",
+        subtitle: "Aktuální rozpis směn.",
+        updated: "Aktualizováno",
+        open: "Otevřít",
+        download: "Stáhnout PDF",
+        missing: "Kalendář momentálně není k dispozici."
+      },
+      en: {
+        title: "Shift Calendar",
+        subtitle: "Current shift schedule.",
+        updated: "Updated",
+        open: "Open",
+        download: "Download PDF",
+        missing: "The calendar is currently not available."
+      }
+    };
+
+    function setLang(l) {
+      lang = l;
+      document.documentElement.lang = l;
+      document.querySelectorAll(".lang-switch button")
+        .forEach(b => b.classList.toggle("active", b.dataset.lang === l));
+      document.getElementById("title").innerText = t[l].title;
+      document.getElementById("open").innerText = t[l].open;
+      document.getElementById("download").innerText = t[l].download;
+      document.getElementById("missing").innerText = t[l].missing;
+
+      let sub = t[l].subtitle;
+      if (updated) {
+        sub += " " + t[l].updated + ": " + updated.toLocaleDateString(
+          l === "cs" ? "cs-CZ" : "en-GB", { day: "numeric", month: "long", year: "numeric" }) + ".";
+      }
+      document.getElementById("subtitle").innerText = sub;
+    }
+
+    async function check() {
+      try {
+        const res = await fetch(PDF, { method: "HEAD", cache: "no-store" });
+        if (!res.ok) throw new Error(res.status);
+        const lm = res.headers.get("Last-Modified");
+        if (lm) updated = new Date(lm);
+      } catch (e) {
+        document.getElementById("viewer").remove();
+        document.getElementById("actions").hidden = true;
+        document.getElementById("missing").hidden = false;
+      }
+      setLang(lang);
+    }
+
+    setLang("cs");
+    check();
+  </script>
+
+</body>
+</html>
